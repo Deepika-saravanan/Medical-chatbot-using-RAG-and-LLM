@@ -1,8 +1,7 @@
 # MediRAG – AI‑Powered Medical Chatbot Using RAG & LLM
 
- 
-MediRAG is a medical question‑answering chatbot that combines Retrieval‑Augmented Generation (RAG) with Large Language Models (LLMs) to deliver accurate, contextually grounded medical responses. It is designed for clinicians, medical students, or health‑aware users who need reliable and explainable health guidance.
-
+MediRAG is a medical question-answering chatbot that combines Retrieval-Augmented Generation (RAG) with Large Language Models (LLMs) to deliver accurate, context-aware medical responses.
+It is designed for clinicians, medical students, or health-aware users who need reliable and explainable health guidance based on trusted PDF documents.
 ---
 
 ## 🔧 Features
@@ -21,8 +20,7 @@ MediRAG is a medical question‑answering chatbot that combines Retrieval‑Augm
 1. **Clone the repository**
 
    ```bash
-   git clone https://github.com/Anupama22here/MediRAG-AI-Powered-Medical-Chatbot-Using-RAG-and-LLM.git
-   cd MediRAG-AI-Powered-Medical-Chatbot-Using-RAG-and-LLM
+   git clone https://github.com/Deepika-saravanan/Medical-chatbot-using-RAG-and-LLM.git
    ```
 
 2. **Create a virtual environment**
@@ -45,7 +43,7 @@ MediRAG is a medical question‑answering chatbot that combines Retrieval‑Augm
 5. **Ingest documents and build index**
 
    ```bash
-   python src/store_index.py
+   python store_index.py
    ```
 
 6. **Run the web app (Flask)**
@@ -60,11 +58,11 @@ MediRAG is a medical question‑answering chatbot that combines Retrieval‑Augm
 
 ## 🧠 How It Works
 
-1. **Vectorization**: `store_index.py` parses your PDFs into chunks, computes embeddings, and stores them in a vector index.
-2. **Retrieval**: When a user submits a medical query, the system retrieves the most relevant segments from your knowledge base.
-3. **LLM Prompting**: Retrieved content is injected into a prompt template to the LLM in `prompt.py`.
-4. **Response Generation**: The LLM generates an answer grounded in retrieved medical evidence.
-5. **Optional Follow‑Up Logic**: For ambiguous cases, the chatbot may ask clarifying questions to refine the response chain.
+1. **Vectorization**: `helper.py` loads PDFs, splits text into chunks, computes embeddings (all-MiniLM-L6-v2), and stores them in Chroma DB.
+2. **Retrieval**: When a user submits a query, the retriever fetches the most relevant text chunks from the vector store.
+3. **LLM Prompting**: Retrieved context is injected into a prompt template (prompt.py) for the LLM.
+4. **Response Generation**: The LLM (Flan-T5-Large) generates an answer grounded in retrieved medical evidence.
+5. **Contextual Dialogue**: Conversation history is maintained, and follow-up questions are reformulated for clarity.
 
 ---
 
@@ -85,15 +83,15 @@ Assistant may follow up: “Does the child have any known allergies to NSAIDs?�
 
 ## ⚙️ Customization & Configuration
 
-* Modify LLM endpoint or model in `prompt.py`.
-* Customize embedding model or vector DB (e.g., Chroma, FAISS, Qdrant) in `store_index.py`.
-* Update prompt templates or add domain-specific instructions for fine-tuned control.
-* Enable follow-up reasoning via an iterative prompt loop, inspired by i‑MedRAG 
+   * Modify LLM model in app.py (repo_id="google/flan-t5-large" → another HuggingFace model).
+   * Change embedding model in helper.py (all-MiniLM-L6-v2 → another sentence transformer).
+   * Update prompt templates in prompt.py for domain-specific responses.
+   * Switch vector store (Chroma → FAISS, Qdrant, etc.) in store_index.py.
 ---
 
 
 ## ⚠️ Disclaimer
 
-**Not for clinical use.** Always validate answers with medical professionals. The chatbot is intended for educational and preliminary information only.
+**Not for clinical use.** Always validate chatbot answers with certified medical professionals. This project is intended for educational and informational purposes only.
 
 ---
