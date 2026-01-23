@@ -1,166 +1,106 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediBot</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediBot</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
+
 <body class="light-theme">
 
-    <!-- Loading Screen -->
-    <div id="loader">
-        <div class="spinner"></div>
-        <p>MediBot is loading...</p>
-    </div>
-
-    <!-- "How to Use" Modal -->
-    <div id="how-to-use-modal" class="modal-overlay" style="display: none;">
-        <div class="modal-content">
-            <span class="modal-close" id="modal-close-btn">&times;</span>
-            <h2>How to Use MediBot</h2>
-            <ul>
-                <li><strong>Ask Questions:</strong> Type any medical question into the chat box and press Enter or click Send.</li>
-                <li><strong>Follow-up:</strong> The chatbot remembers your conversation. You can ask follow-up questions like "what are the side effects?"</li>
-                <li><strong>Switch Theme:</strong> Use the ☀️/🌙 icon to toggle between light and dark modes.</li>
-                <li><strong>Reset Chat:</strong> Click the 🔄 icon to clear the conversation and start fresh.</li>
-            </ul>
+<div class="container" id="chat-container">
+    <div class="chat-header">
+        <h1>Medical Assistant</h1>
+        <div class="header-buttons">
+            <button id="theme-switcher">Theme</button>
+            <button id="reset-btn">Reset</button>
         </div>
     </div>
 
-    <!-- Main Chat Container -->
-    <div class="container" id="chat-container" style="display: none;">
-        <div class="chat-header">
-            <h1>Medical Chatbot</h1>
-            <div class="header-buttons">
-                <button class="info-btn" id="how-to-use-btn" title="How to Use">ℹ️</button>
-                <button class="theme-switcher" id="theme-switcher" title="Switch Theme">☀️</button>
-                <button class="reset-btn" id="reset-btn" title="Reset Chat">🔄</button>
-            </div>
-        </div>
-        <div class="chat-history" id="chat-history">
-            <div class="welcome-container" id="welcome-container">
-                <h2>Welcome!</h2>
-                <p>I'm a medical chatbot ready to answer your questions. Click the ℹ️ icon for tips on how to get started.</p>
-            </div>
-        </div>
-        <div class="chat-input">
-            <input type="text" id="user-input" placeholder="Type your message...">
-            <button id="send-btn">Send</button>
+    <div class="chat-history" id="chat-history">
+        <div class="welcome-container" id="welcome-container">
+            <h2>Welcome</h2>
+            <p>Ask medical questions based on verified documents</p>
         </div>
     </div>
 
-    <script>
-        // --- Page Load ---
-        window.addEventListener('load', () => {
-            const loader = document.getElementById('loader');
-            const chatContainer = document.getElementById('chat-container');
-            setTimeout(() => {
-                loader.style.display = 'none';
-                chatContainer.style.display = 'flex';
-            }, 1500);
-        });
+    <div class="chat-input">
+        <input id="user-input" type="text" placeholder="Enter your question">
+        <button id="send-btn">Send</button>
+    </div>
+</div>
 
-        // --- Element Selectors ---
-        const themeSwitcher = document.getElementById('theme-switcher');
-        const body = document.body;
-        const sendBtn = document.getElementById('send-btn');
-        const userInput = document.getElementById('user-input');
-        const chatHistory = document.getElementById('chat-history');
-        const resetBtn = document.getElementById('reset-btn');
-        const howToUseBtn = document.getElementById('how-to-use-btn');
-        const modal = document.getElementById('how-to-use-modal');
-        const closeModalBtn = document.getElementById('modal-close-btn');
+<script>
+const body = document.body
+const themeBtn = document.getElementById("theme-switcher")
+const resetBtn = document.getElementById("reset-btn")
+const input = document.getElementById("user-input")
+const sendBtn = document.getElementById("send-btn")
+const history = document.getElementById("chat-history")
 
-        // --- Theme Switching ---
-        themeSwitcher.addEventListener('click', () => {
-            body.classList.toggle('dark-theme');
-            body.classList.toggle('light-theme');
-            themeSwitcher.textContent = body.classList.contains('dark-theme') ? '🌙' : '☀️';
-        });
+themeBtn.onclick = () => {
+    body.classList.toggle("dark-theme")
+}
 
-        // --- Modal Logic ---
-        howToUseBtn.addEventListener('click', () => modal.style.display = 'flex');
-        closeModalBtn.addEventListener('click', () => modal.style.display = 'none');
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.style.display = 'none';
-        });
+resetBtn.onclick = () => {
+    fetch("/reset",{method:"POST"})
+    history.innerHTML = `<div class="welcome-container" id="welcome-container"><h2>Welcome</h2><p>Ask medical questions based on verified documents</p></div>`
+}
 
-        // --- Chat Functionality ---
-        const sendMessage = () => {
-            const message = userInput.value.trim();
-            if (message === '') return;
+function addMessage(text,type){
+    const row = document.createElement("div")
+    row.className = `message-row ${type}-row`
+    const msg = document.createElement("div")
+    msg.className = "message"
+    msg.textContent = text
+    row.appendChild(msg)
+    history.appendChild(row)
+    history.scrollTop = history.scrollHeight
+}
 
-            if (document.getElementById('welcome-container')) {
-                document.getElementById('welcome-container').remove();
-            }
+function sendMessage(){
+    const text = input.value.trim()
+    if(!text) return
 
-            appendMessage(message, 'user');
-            userInput.value = '';
-            userInput.disabled = true;
-            sendBtn.disabled = true;
+    if(document.getElementById("welcome-container")){
+        document.getElementById("welcome-container").remove()
+    }
 
-            fetch('/get', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: `msg=${encodeURIComponent(message)}`
-            })
-            .then(response => response.text())
-            .then(data => {
-                appendMessage(data, 'bot');
-            })
-            .finally(() => {
-                userInput.disabled = false;
-                sendBtn.disabled = false;
-                userInput.focus();
-            });
-        };
+    addMessage(text,"user")
+    input.value=""
+    input.disabled=true
+    sendBtn.disabled=true
 
-        const appendMessage = (text, type) => {
-            const row = document.createElement('div');
-            row.className = `message-row ${type}-row`;
+    const typing = document.createElement("div")
+    typing.className="message-row bot-row typing"
+    typing.innerText="Assistant is typing..."
+    history.appendChild(typing)
+    history.scrollTop = history.scrollHeight
 
-            const icon = document.createElement('div');
-            icon.className = 'icon-container';
-            icon.textContent = type === 'user' ? '👤' : '🤖';
+    fetch("/get",{
+        method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:`msg=${encodeURIComponent(text)}`
+    })
+    .then(r=>r.text())
+    .then(data=>{
+        typing.remove()
+        addMessage(data,"bot")
+    })
+    .finally(()=>{
+        input.disabled=false
+        sendBtn.disabled=false
+        input.focus()
+    })
+}
 
-            const message = document.createElement('div');
-            message.className = 'message';
-            message.textContent = text;
+sendBtn.onclick=sendMessage
+input.addEventListener("keydown",e=>{
+    if(e.key==="Enter") sendMessage()
+})
+</script>
 
-            if (type === 'user') {
-                row.appendChild(message);
-                row.appendChild(icon);
-            } else {
-                row.appendChild(icon);
-                row.appendChild(message);
-            }
-            
-            chatHistory.appendChild(row);
-            chatHistory.scrollTop = chatHistory.scrollHeight;
-        };
-
-        sendBtn.addEventListener('click', sendMessage);
-        userInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sendMessage();
-        });
-
-        // --- Reset Chat ---
-        resetBtn.addEventListener('click', () => {
-            fetch('/reset', { method: 'POST' })
-                .then(() => {
-                    chatHistory.innerHTML = '';
-                    const welcomeContainer = document.createElement('div');
-                    welcomeContainer.className = 'welcome-container';
-                    welcomeContainer.id = 'welcome-container';
-                    welcomeContainer.innerHTML = `
-                        <h2>Welcome!</h2>
-                        <p>I'm a medical chatbot ready to answer your questions. Click the ℹ️ icon for tips on how to get started.</p>
-                    `;
-                    chatHistory.appendChild(welcomeContainer);
-                });
-        });
-    </script>
 </body>
 </html>

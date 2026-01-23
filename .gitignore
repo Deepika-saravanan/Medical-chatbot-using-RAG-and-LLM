@@ -16,3 +16,4 @@ venv/
 
 # Ignore OS files
 .DS_Store
+desktop.ini

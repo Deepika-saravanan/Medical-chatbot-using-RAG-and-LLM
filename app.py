@@ -1,117 +1,75 @@
-from flask import Flask, render_template, jsonify, request
-from langchain.chains import RetrievalQA
-from langchain_community.llms import HuggingFaceHub
-from langchain.chains import create_retrieval_chain, create_history_aware_retriever
-from langchain.chains.combine_documents import create_stuff_documents_chain
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.messages import HumanMessage, AIMessage
+from flask import Flask, render_template, request, jsonify
 from dotenv import load_dotenv
-from huggingface_hub import InferenceClient
-from src.prompt import system_prompt
-from src.helper import download_hugging_face
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_community.vectorstores import Chroma
+from src.helper import download_hugging_face
 import os
-import re
 
-# --- LOAD ENVIRONMENT ---
 load_dotenv()
-HF_TOKEN = os.getenv("HUGGINGFACEHUB_API_TOKEN")
 
-# --- FLASK APP ---
 app = Flask(__name__)
 
-# Initialize Inference client (updated)
-client = InferenceClient(token=HF_TOKEN)
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
-# --- STATE MANAGEMENT ---
-chat_history = []
+llm = ChatGoogleGenerativeAI(
+    model="gemini-2.5-flash",
+    temperature=0.3,
+    google_api_key=GOOGLE_API_KEY
+)
 
-# --- EMBEDDINGS AND RETRIEVER ---
 embeddings = download_hugging_face()
-docsearch = Chroma(persist_directory="db", embedding_function=embeddings)
-retriever = docsearch.as_retriever(search_type='similarity', search_kwargs={"k": 5})
 
-# --- LLM SETUP USING HuggingFaceHub ---
-# Optional: you can switch to using InferenceClient for direct API calls
-llm = HuggingFaceHub(
-    repo_id="google/flan-t5-large",
-    task="text2text-generation",
-    model_kwargs={"temperature": 0.4, "max_length": 500},
-    huggingfacehub_api_token=HF_TOKEN
+db = Chroma(
+    persist_directory="db",
+    embedding_function=embeddings
 )
 
-# --- CONTEXTUALIZE QUESTION ---
-contextualize_q_system_prompt = """Given a chat history and the latest user question
-which might reference context in the chat history, formulate a standalone question
-which can be understood without the chat history. Do NOT answer the question,
-just reformulate it if needed and otherwise return it as is."""
+retriever = db.as_retriever(search_kwargs={"k": 5})
 
-contextualize_q_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", contextualize_q_system_prompt),
-        MessagesPlaceholder("chat_history"),
-        ("human", "{input}"),
-    ]
-)
-history_aware_retriever = create_history_aware_retriever(
-    llm, retriever, contextualize_q_prompt
-)
+def generate_answer(question):
+    docs = retriever.invoke(question)
 
-# --- QUESTION-ANSWER CHAIN ---
-qa_system_prompt = system_prompt + """
+    if not docs:
+        return "I do not know based on the provided documents."
 
-Here is the relevant context:
+    context = "\n\n".join([d.page_content for d in docs])
+    docs = retriever.invoke(question)
+    print("RETRIEVED DOCS:", len(docs))
+
+
+    prompt = f"""
+You are a medical assistant. Answer ONLY using the context.
+
+Context:
 {context}
+
+Question:
+{question}
+
+Answer:
 """
-qa_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", qa_system_prompt),
-        MessagesPlaceholder("chat_history"),
-        ("human", "{input}"),
-    ]
-)
-question_answer_chain = create_stuff_documents_chain(llm, qa_prompt)
-rag_chain = create_retrieval_chain(history_aware_retriever, question_answer_chain)
 
-# --- HELPER FUNCTION ---
-def clean_response(text):
-    """Removes unwanted prefixes from the LLM response."""
-    text = text.strip()
-    prefix_pattern = r'^(System|AI|it AI|Okay|Sure)\s*:\s*'
-    cleaned_text = re.sub(prefix_pattern, '', text, flags=re.IGNORECASE).lstrip()
-    return cleaned_text
+    result = llm.invoke(prompt)
+    return result.content.strip()
 
-# --- ROUTES ---
-@app.route('/')
-def chat_page():
-    return render_template('chat.html')
+@app.route("/")
+def index():
+    return render_template("chat.html")
 
-@app.route('/get', methods=['POST'])
+@app.route("/get", methods=["POST"])
 def chat():
-    global chat_history
-    msg = request.form['msg']
-    print("User input:", msg)
+    msg = request.form["msg"]
 
-    # --- USE RAG CHAIN ---
     try:
-        response = rag_chain.invoke({"input": msg, "chat_history": chat_history})
-        raw_answer = response.get('answer', "Sorry, I couldn't find an answer.")
+        answer = generate_answer(msg)
+        return answer
     except Exception as e:
-        print("RAG Chain Error:", e)
-        raw_answer = "Sorry, an error occurred while processing your question."
+        print("Error:", e)
+        return "I do not know based on the provided documents."
 
-    cleaned_answer = clean_response(raw_answer)
-    print("Cleaned Response:", cleaned_answer)
+@app.route("/reset", methods=["POST"])
+def reset():
+    return jsonify({"status": "ok"})
 
-    chat_history.extend([HumanMessage(content=msg), AIMessage(content=cleaned_answer)])
-    return cleaned_answer
-
-@app.route('/reset', methods=['POST'])
-def reset_chat():
-    global chat_history
-    chat_history = []
-    return jsonify({'status': 'ok'})
-
-# --- RUN APP ---
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=8080, debug=True)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8080, debug=False)
